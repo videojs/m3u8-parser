@@ -1431,6 +1431,48 @@ QUnit.module('m3u8s', function(hooks) {
     this.parser.end();
   });
 
+  QUnit.test('replaces every variable reference in segment and map URIs', function(assert) {
+    this.parser.push([
+      '#EXTM3U',
+      '#EXT-X-DEFINE:NAME="track-id",VALUE="video"',
+      '#EXT-X-MAP:URI="{$track-id}/init-{$track-id}.mp4"',
+      '#EXTINF:10,',
+      '{$track-id}/{$track-id}-1.m4s'
+    ].join('\n'));
+    this.parser.end();
+
+    const segment = this.parser.manifest.segments[0];
+
+    assert.equal(segment.uri, 'video/video-1.m4s');
+    assert.equal(segment.map.uri, 'video/init-video.mp4');
+  });
+
+  QUnit.test('inserts variable values literally without expanding them again', function(assert) {
+    this.parser = new Parser({mainDefinitions: {prefix: '$&-{$other}'}});
+    this.parser.push([
+      '#EXTM3U',
+      '#EXT-X-DEFINE:IMPORT="prefix"',
+      '#EXT-X-DEFINE:NAME="other",VALUE="video"',
+      '#EXTINF:10,',
+      '{$prefix}/{$other}.ts'
+    ].join('\n'));
+    this.parser.end();
+
+    assert.equal(this.parser.manifest.segments[0].uri, '$&-{$other}/video.ts');
+  });
+
+  QUnit.test('replaces repeated references in quoted attributes, including empty values', function(assert) {
+    this.parser.push([
+      '#EXTM3U',
+      '#EXT-X-DEFINE:NAME="lang",VALUE="en"',
+      '#EXT-X-DEFINE:NAME="suffix",VALUE=""',
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aac",NAME="English",URI="{$lang}/{$lang}{$suffix}.m3u8"'
+    ].join('\n'));
+    this.parser.end();
+
+    assert.equal(this.parser.manifest.mediaGroups.AUDIO.aac.English.uri, 'en/en.m3u8');
+  });
+
   QUnit.test('named and imported substiutions work', function(assert) {
     this.parser = new Parser({
       mainDefinitions: {
