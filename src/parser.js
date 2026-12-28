@@ -6,6 +6,11 @@ import decodeB64ToUint8Array from '@videojs/vhs-utils/es/decode-b64-to-uint8-arr
 import LineStream from './line-stream';
 import ParseStream from './parse-stream';
 
+// Replace references in one pass so a value is literal, not another template.
+const substituteVariables = (value, definitions) => value.replace(/\{\$([\w-]+)\}/g, (reference, name) => {
+  return Object.prototype.hasOwnProperty.call(definitions, name) ? definitions[name] : reference;
+});
+
 const camelCase = (str) => str
   .toLowerCase()
   .replace(/-(\w)/g, (a) => a[1].toUpperCase());
@@ -168,17 +173,16 @@ export default class Parser extends Stream {
       let mediaGroup;
       let rendition;
 
-      // Replace variables in uris and attributes as defined in #EXT-X-DEFINE tags
-      if (self.manifest.definitions) {
-        for (const def in self.manifest.definitions) {
-          if (entry.uri) {
-            entry.uri = entry.uri.replace(`{$${def}}`, self.manifest.definitions[def]);
-          }
-          if (entry.attributes) {
-            for (const attr in entry.attributes) {
-              if (typeof entry.attributes[attr] === 'string') {
-                entry.attributes[attr] = entry.attributes[attr].replace(`{$${def}}`, self.manifest.definitions[def]);
-              }
+      const definitions = self.manifest.definitions;
+
+      if (definitions) {
+        if (entry.uri) {
+          entry.uri = substituteVariables(entry.uri, definitions);
+        }
+        if (entry.attributes) {
+          for (const attr in entry.attributes) {
+            if (typeof entry.attributes[attr] === 'string') {
+              entry.attributes[attr] = substituteVariables(entry.attributes[attr], definitions);
             }
           }
         }
