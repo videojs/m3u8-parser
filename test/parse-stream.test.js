@@ -707,6 +707,45 @@ QUnit.test('parses #EXT-X-STREAM-INF with common attributes', function(assert) {
   assert.strictEqual(element.tagType, 'stream-inf', 'the tag type is stream-inf');
   assert.strictEqual(element.attributes['PATHWAY-ID'], 'CDN-A', 'pathway-id is parsed');
 });
+QUnit.test('ignores the parts of an attribute list that are not attributes', function(assert) {
+  const expected = {BANDWIDTH: 1000, CODECS: 'avc1.4d400d,mp4a.40.2'};
+  let element;
+
+  this.parseStream.on('data', function(elem) {
+    element = elem;
+  });
+
+  [
+    'BANDWIDTH=1000,CODECS="avc1.4d400d,mp4a.40.2",',
+    'BANDWIDTH=1000,CODECS="avc1.4d400d,mp4a.40.2", ',
+    'BANDWIDTH=1000,,CODECS="avc1.4d400d,mp4a.40.2"',
+    ',BANDWIDTH=1000,CODECS="avc1.4d400d,mp4a.40.2"',
+    'BANDWIDTH=1000,IGNORED,CODECS="avc1.4d400d,mp4a.40.2"'
+  ].forEach((attributes) => {
+    element = null;
+    this.lineStream.push(`#EXT-X-STREAM-INF:${attributes}\n`);
+
+    assert.ok(element, `parsed ${attributes}`);
+    assert.deepEqual(element.attributes, expected, `found the attributes of ${attributes}`);
+  });
+});
+
+QUnit.test('parses the other attributes when a value with a comma is not quoted', function(assert) {
+  let element;
+
+  this.parseStream.on('data', function(elem) {
+    element = elem;
+  });
+
+  this.lineStream.push('#EXT-X-STREAM-INF:CODECS=avc1.66.31,mp4a.40.2,BANDWIDTH=650000\n');
+  assert.strictEqual(element.attributes.BANDWIDTH, 650000, 'found an attribute after the value');
+
+  element = null;
+  this.lineStream.push('#EXT-X-STREAM-INF:BANDWIDTH=650000,CODECS=avc1.66.31,mp4a.40.2\n');
+  assert.ok(element, 'parsed the value at the end');
+  assert.strictEqual(element.attributes.BANDWIDTH, 650000, 'found an attribute before the value');
+});
+
 QUnit.test('parses #EXT-X-STREAM-INF with arbitrary attributes', function(assert) {
   const manifest = '#EXT-X-STREAM-INF:NUMERIC=24,ALPHA=Value,MIXED=123abc\n';
   let element;
