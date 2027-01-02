@@ -26,11 +26,11 @@ const parseByterange = function(byterangeString) {
  * "forgiving" attribute list psuedo-grammar:
  * attributes -> keyvalue (',' keyvalue)*
  * keyvalue   -> key '=' value
- * key        -> [^=]*
+ * key        -> [^=,]*
  * value      -> '"' [^"]* '"' | [^,]*
  */
 const attributeSeparator = function() {
-  const key = '[^=]*';
+  const key = '[^=,]*';
   const value = '"[^"]*"|[^,]*';
   const keyvalue = '(?:' + key + ')=(?:' + value + ')';
 
@@ -55,8 +55,8 @@ const parseAttributes = function(attributes) {
   let attr;
 
   while (i--) {
-    // filter out unmatched portions of the string
-    if (attrs[i] === '') {
+    // filter out unmatched portions of the string, such as a trailing comma
+    if (attrs[i].indexOf('=') === -1) {
       continue;
     }
 
